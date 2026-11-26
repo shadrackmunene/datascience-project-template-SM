@@ -1,0 +1,80 @@
+# Config used by the test suite only. It describes the synthetic data in src/utils/synthetic.py
+# and the test-only engineered features registered in tests/conftest.py, so the tests keep
+# passing however you change config/config.yaml and src/data/feature_engineering.py.
+
+project:
+  name: test-project
+  random_state: 42
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  external: data/external
+  predictions: data/predictions
+  models: models
+  reports: reports
+  logs: logs
+
+data:
+  cleaned_table: data/processed/cleaned_table.csv
+  training_table: data/processed/training_table.csv
+  id_col: record_id
+  group_col: group
+  target: target
+  target_source_col: null
+  target_positive_values: [1]
+  input_vars: [num_1, num_2, num_3, num_4, count_1, flag_1, flag_2, cat_1_x, cat_1_y, cat_1_z]
+  max_missing_fraction: 0.3
+
+features:
+  candidate_exclude: []
+  engineered: [t_ratio]
+  engineering_params:
+    count_threshold: 10
+  quantile_bins:
+    columns: [count_1]
+    quantiles: [0.25, 0.50, 0.75, 0.90]
+  scale_numeric: true
+  scoring_categoricals: [cat_1]
+
+groups:
+  group_a:
+    code: a
+    filter_value: 1
+    scoring_input: data/external/scoring_input_a.csv
+    base_features: [num_1, num_3, num_4, flag_1, cat_1_x]
+  group_b:
+    code: b
+    filter_value: 0
+    scoring_input: data/external/scoring_input_b.csv
+    base_features: [num_1, num_3, flag_1, flag_2, cat_1_x]
+    engineered: [t_ratio, t_interaction]
+  all:
+    code: all
+    filter_value: null
+    scoring_input: null
+    base_features: [group, num_1, num_3, flag_1, cat_1_x]
+
+training:
+  test_size: 0.2
+  stratify: true
+  cv_folds: 3
+  model: rf
+  n_trials: 0
+  sampler: tpe
+  tune_for: roc_auc
+  use_smote: false
+  smote_in_final_fit: false
+  calibration: null
+  threshold_metric: gmean
+  refit_on_full_data: true
+  impute: median
+  cv_repeats: 1
+
+scoring:
+  chunksize: 50
+  keep_columns: null
+  rank_ascending: true
+  probability_col: probability
+  label_col: predicted_label

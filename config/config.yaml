@@ -1,0 +1,116 @@
+# =============================================================================
+# Project configuration: the single source of truth for paths, features and settings
+# -----------------------------------------------------------------------------
+# All paths are relative to the project root. To override values for one machine or
+# environment, create config/config.<env>.yaml holding only the keys to change and set
+# DS_ENV=<env>. DS_CONFIG=path/to/file.yaml swaps the base file (tests do this).
+#
+# The values below describe the synthetic example data created by
+#   python -m pipelines.make_example_data
+# Replace them with your project's columns once real data is in place.
+# =============================================================================
+
+project:
+  name: my-project                 # TODO: rename
+  random_state: 42
+
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  external: data/external          # data to score (e.g. candidate locations, new customers)
+  predictions: data/predictions
+  models: models
+  reports: reports
+  logs: logs
+
+data:
+  # Output of your cleaning step (notebook or ETL): one row per unit, categoricals one-hot encoded.
+  cleaned_table: data/processed/cleaned_table.csv
+  # Written by pipelines.build_training_data: imputed ONCE with a fixed seed and reused by every
+  # training run, so all models see identical data (bundles record its SHA-256).
+  training_table: data/processed/training_table.csv
+
+  id_col: record_id
+  group_col: group                 # column that splits the population into groups; null if none
+  target: target                   # binary 0/1 column the models predict
+  # Optional: derive the target from another column. target = 1 where source is in positive_values.
+  target_source_col: null
+  target_positive_values: [1]
+
+  # Columns kept (and imputed) when building the training table. This is also the candidate pool
+  # for feature selection, so list everything that will exist at scoring time too.
+  input_vars:
+    - num_1
+    - num_2
+    - num_3
+    - num_4
+    - count_1
+    - flag_1
+    - flag_2
+    - cat_1_x
+    - cat_1_y
+    - cat_1_z
+  max_missing_fraction: 0.3        # columns above this are reported (not dropped)
+
+features:
+  candidate_exclude: []            # never offered to feature selection (group_col is always excluded)
+  # Default engineered features (defined in src/data/feature_engineering.py). Groups may override.
+  engineered:
+    - num_1_per_num_2
+  # Parameters passed to the engineered-feature functions
+  engineering_params:
+    count_threshold: 10
+  # Raw columns replaced by quantile-bucket dummies (cut-points fitted on training rows only)
+  quantile_bins:
+    columns: [count_1]
+    quantiles: [0.25, 0.50, 0.75, 0.90]
+  scale_numeric: true              # StandardScaler on non-binary numerics (fitted on training rows)
+  # Text categoricals in the scoring data that are one-hot encoded to match the training columns
+  scoring_categoricals: [cat_1]
+
+# One block per modelling population. `filter_value` selects rows where data.group_col equals it;
+# null means every row. Run feature selection, then paste its config_snippet into the block.
+groups:
+  group_a:
+    code: a                        # short tag used in output file names
+    filter_value: 1
+    scoring_input: data/external/scoring_input_a.csv
+    base_features: [num_1, num_3, num_4, flag_1, cat_1_x]
+
+  group_b:
+    code: b
+    filter_value: 0
+    scoring_input: data/external/scoring_input_b.csv
+    base_features: [num_1, num_3, flag_1, flag_2, cat_1_x]
+    engineered: [num_1_per_num_2, num_1_x_num_3]
+
+  all:
+    code: all
+    filter_value: null
+    scoring_input: null
+    base_features: [group, num_1, num_3, num_4, flag_1, flag_2, cat_1_x]
+
+training:
+  test_size: 0.2
+  stratify: true
+  cv_folds: 5
+  model: catboost                  # xgboost | rf | lgbm | catboost | nb
+  n_trials: 0                      # Optuna trials; 0 = library defaults (often best on small samples)
+  sampler: tpe                     # random | tpe
+  tune_for: roc_auc                # roc_auc | pr_auc | neg_brier | gmean | mcc
+  use_smote: false                 # SMOTE inside CV folds during tuning; keep equal to smote_in_final_fit
+  smote_in_final_fit: false
+  calibration: null                # null | sigmoid | isotonic
+  threshold_metric: gmean          # decision threshold chosen on out-of-fold TRAIN predictions
+  refit_on_full_data: true
+  impute: none                     # none = data imputed once upstream (data.training_table).
+                                   # median | iterative | mice_rf re-impute inside each CV fold.
+  cv_repeats: 5                    # repeated stratified K-fold for the headline estimate (0 = skip)
+
+scoring:
+  chunksize: 200000                # rows per chunk when scoring large files
+  keep_columns: null               # null = keep all input columns in the output
+  rank_ascending: true             # rank 1 = lowest predicted probability
+  probability_col: probability
+  label_col: predicted_label

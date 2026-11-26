@@ -1,0 +1,13 @@
+# Example environment overlay. Copy to config/config.<env>.yaml (git-ignored), keep only the
+# keys you want to change, and set DS_ENV=<env>. Values are deep-merged over config.yaml.
+#
+#   PowerShell:  $env:DS_ENV = "local"
+#   bash:        export DS_ENV=local
+
+training:
+  model: rf
+  n_trials: 0
+  cv_repeats: 1
+
+scoring:
+  chunksize: 50000

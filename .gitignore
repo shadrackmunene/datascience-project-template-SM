@@ -1,0 +1,38 @@
+# ---- Data: never commit (client data may contain personal information) ----
+/data/**
+!/data/README.md
+!/data/*/
+!/data/*/.gitkeep
+
+# ---- Model artifacts & run outputs ----
+/models/**
+!/models/README.md
+!/models/.gitkeep
+/logs/
+/reports/**/*.xlsx
+/reports/**/*.csv
+/reports/**/*.json
+/reports/**/*.png
+catboost_info/
+mlruns/
+
+# ---- Local overrides / secrets ----
+config/config.*.yaml
+!config/config.example.yaml
+.env
+
+# ---- Python / tooling ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+build/
+dist/
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+~$*
